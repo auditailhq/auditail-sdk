@@ -21,7 +21,7 @@ from typing import Any, Callable, Deque, Dict, Iterable, List, Optional
 
 from .types import AuditEvent, GuardApproval, GuardOptions, GuardResult, GuardrailRule
 
-SDK_VERSION = "0.12.0"
+SDK_VERSION = "0.13.0"
 MAX_QUEUE = 10_000
 MAX_BATCH = 50
 MAX_DELIVERY_ATTEMPTS = 5

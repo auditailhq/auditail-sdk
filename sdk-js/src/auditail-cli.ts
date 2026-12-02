@@ -2,12 +2,15 @@
 /**
  * auditail: project setup.
  *
+ *   npx -p auditail-sdk auditail sandbox      an instant sandbox account and your first signed receipt, in about a minute
  *   npx -p auditail-sdk auditail init [--template payouts|refunds|cards|all] [--mcp-money <tools>] [--mcp-untrusted <tools>] [--force]
  *
  * Saves a starter policy in shadow mode (nothing is blocked; every decision is recorded) and, for MCP, writes an
  * auditail-mcp.json for auditail-mcp-proxy. Needs AUDITAIL_APPROVER_TOKEN: only approvers can change the policy.
  */
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { Auditail } from './index';
+import { verifyReceipt } from './verify';
 
 const BASE = (process.env.AUDITAIL_BASE_URL ?? 'https://api.auditail.io').replace(/\/+$/, '');
 
@@ -49,7 +52,8 @@ const TEMPLATES: Record<string, Record<string, unknown>> = {
   },
 };
 
-const USAGE = `Usage: auditail init [--template payouts|refunds|cards|all] [--mcp-money tool1,tool2] [--mcp-untrusted tool3,tool4] [--force]
+const USAGE = `Usage: auditail sandbox            instant sandbox account (no email), first signed receipt in about a minute
+       auditail init [--template payouts|refunds|cards|all] [--mcp-money tool1,tool2] [--mcp-untrusted tool3,tool4] [--force]
   Needs AUDITAIL_APPROVER_TOKEN (atl_appr_...). Optional: AUDITAIL_BASE_URL.`;
 
 async function api(method: string, path: string, token: string, body?: unknown): Promise<{ status: number; json: any }> {
@@ -113,5 +117,57 @@ Docs: https://auditail.io/docs/quickstart`);
   return 0;
 }
 
+const SANDBOX_FILE = '.auditail-sandbox.env';
+
+async function sandbox(): Promise<number> {
+  const started = Date.now();
+  let creds: { apiKey: string; approverToken: string; accountId: string; expiresAt: string } | null = null;
+  if (existsSync(SANDBOX_FILE)) {
+    const env = Object.fromEntries(readFileSync(SANDBOX_FILE, 'utf8').split('\n').filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+    if (env.AUDITAIL_API_KEY && env.AUDITAIL_APPROVER_TOKEN && (await api('GET', '/v1/me', env.AUDITAIL_API_KEY)).status === 200) {
+      creds = { apiKey: env.AUDITAIL_API_KEY, approverToken: env.AUDITAIL_APPROVER_TOKEN, accountId: env.AUDITAIL_ACCOUNT_ID, expiresAt: env.AUDITAIL_SANDBOX_EXPIRES };
+      console.log(`Using the sandbox in ${SANDBOX_FILE} (${creds.accountId}, expires ${creds.expiresAt}).`);
+    }
+  }
+  if (!creds) {
+    const r = await fetch(BASE + '/sandbox', { method: 'POST', headers: { 'user-agent': 'auditail-cli' } });
+    const j = (await r.json().catch(() => null)) as any;
+    if (r.status !== 201) { console.error(`Could not create a sandbox (HTTP ${r.status}): ${j?.error?.message ?? 'unknown error'}`); return 1; }
+    creds = j;
+    writeFileSync(SANDBOX_FILE, `# Auditail sandbox: not for real payments. Deleted after ${creds!.expiresAt}.\nAUDITAIL_API_KEY=${creds!.apiKey}\nAUDITAIL_APPROVER_TOKEN=${creds!.approverToken}\nAUDITAIL_ACCOUNT_ID=${creds!.accountId}\nAUDITAIL_SANDBOX_EXPIRES=${creds!.expiresAt}\n`, { mode: 0o600 });
+    console.log(`Created sandbox ${creds!.accountId} (1,000 actions a day, deleted after ${creds!.expiresAt.slice(0, 10)}). Saved to ${SANDBOX_FILE}; add it to .gitignore.`);
+  }
+  const c = creds!;
+  // A small enforced policy, so you can see allow, approve and deny.
+  await api('PUT', '/v1/policy', c.approverToken, { defaultAction: 'deny', actions: {
+    create_payout: { requireApproval: [{ field: 'amount', op: '>', value: 1000, reason: 'payouts over $1,000 need a human' }],
+      limits: [{ name: 'daily', window: '24h', sum: 'amount', max: 5000, onExceed: 'deny' }], taintedSession: 'require_approval' } } });
+  const auditail = new Auditail({ apiKey: c.apiKey, baseUrl: BASE, serverPolicy: true, logLevel: 'silent' });
+  const payout = { amount: 250, currency: 'USD', beneficiary: { id: 'ben_acme' } };
+  const ok = await auditail.guard({ action: 'create_payout', payload: payout, agentId: 'sandbox-agent' });
+  console.log(`\n1. guard() a $250 payout: ${ok.approved ? 'ALLOWED' : 'BLOCKED'} (${ok.code})`);
+  if (ok.receipt) {
+    const v = await verifyReceipt(ok.receipt, { account: c.accountId, action: 'create_payout', payload: payout, keysUrl: `${BASE}/.well-known/auditail-keys.json` });
+    console.log(`   signed receipt: ${ok.receipt.slice(0, 40)}...`);
+    console.log(`   verified offline with Auditail's public key: ${v.valid ? 'VALID' : 'INVALID ' + v.reason} (account ${v.claims?.acct}, policy v${v.claims?.pv})`);
+    const swapped = await verifyReceipt(ok.receipt, { account: c.accountId, action: 'create_payout', payload: { ...payout, beneficiary: { id: 'ben_attacker' } }, keysUrl: `${BASE}/.well-known/auditail-keys.json` });
+    console.log(`   same receipt, beneficiary swapped: ${swapped.valid ? 'VALID' : `REJECTED (${swapped.reason})`}`);
+  }
+  const big = await auditail.guard({ action: 'create_payout', payload: { ...payout, amount: 4200 }, agentId: 'sandbox-agent', wait: false });
+  console.log(`2. guard() a $4,200 payout: ${big.pending ? `WAITING FOR A HUMAN (${big.approval?.id})` : big.code}`);
+  await auditail.markUntrusted('sandbox-chat', 'inbound_email', 'an email with hidden instructions');
+  const tainted = await auditail.guard({ action: 'create_payout', payload: { ...payout, amount: 90 }, agentId: 'sandbox-agent', sessionId: 'sandbox-chat', wait: false });
+  console.log(`3. a $90 payout after the agent read an email: ${tainted.pending ? 'WAITING FOR A HUMAN (session taint)' : tainted.code}`);
+  const del = await auditail.guard({ action: 'delete_customer', payload: { id: 'cus_1' }, agentId: 'sandbox-agent' });
+  console.log(`4. an action the policy doesn't list: ${del.approved ? 'ALLOWED' : `BLOCKED (${del.code})`}`);
+  await auditail.flush();
+  console.log(`\nDone in ${((Date.now() - started) / 1000).toFixed(1)} s.
+Next:
+  - Approve or deny the waiting payouts: open https://app.auditail.io and sign in with AUDITAIL_APPROVER_TOKEN from ${SANDBOX_FILE}.
+  - Try the MCP proxy on a prompt-injected support agent: https://github.com/auditailhq/auditail-sdk/tree/main/examples/refund-prompt-injection
+  - Use the sandbox from your code: set AUDITAIL_API_KEY from ${SANDBOX_FILE}.`);
+  return 0;
+}
+
 const [cmd, ...rest] = process.argv.slice(2);
-(cmd === 'init' ? init(rest) : Promise.resolve((console.error(USAGE), 2))).then((c) => process.exit(c), (e) => { console.error(`auditail: ${(e as Error).message}`); process.exit(2); });
+(cmd === 'init' ? init(rest) : cmd === 'sandbox' ? sandbox() : Promise.resolve((console.error(USAGE), 2))).then((c) => process.exit(c), (e) => { console.error(`auditail: ${(e as Error).message}`); process.exit(2); });
