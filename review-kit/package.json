@@ -1,0 +1,1 @@
+{ "name": "auditail-review-kit", "private": true, "type": "module", "scripts": { "run": "node harness.mjs targets/baseline.mjs targets/auditail.mjs" }, "dependencies": { "auditail-sdk": "^0.13.0" } }

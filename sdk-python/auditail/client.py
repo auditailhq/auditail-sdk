@@ -21,7 +21,7 @@ from typing import Any, Callable, Deque, Dict, Iterable, List, Optional
 
 from .types import AuditEvent, GuardApproval, GuardOptions, GuardResult, GuardrailRule
 
-SDK_VERSION = "0.13.0"
+SDK_VERSION = "0.13.1"
 MAX_QUEUE = 10_000
 MAX_BATCH = 50
 MAX_DELIVERY_ATTEMPTS = 5
@@ -357,7 +357,15 @@ class Auditail:
         ok, p, status, error = await asyncio.to_thread(self._api_sync, "POST", "/v1/decide", body)
         if not ok:
             self._on_error(RuntimeError(f"Auditail policy check failed: {error}"))
-            return unavailable("invalid API key" if status == 401 else "Auditail could not be reached")
+            # A 4xx other than 401/429 means the server understood and rejected the request (for example a malformed
+            # idempotency key): say so, instead of claiming the service was unreachable.
+            if status == 401:
+                why = "invalid API key"
+            elif status and 400 <= status < 500 and status != 429:
+                why = f"the server rejected the request: {str(error)[:200]}"
+            else:
+                why = "Auditail could not be reached"
+            return unavailable(why)
 
         base = {"decided_by": "policy", "server_recorded": True, "server_audit_id": p.get("auditId") or p.get("decisionId"), "limits": p.get("limits")}
         if p["decision"] == "allow":

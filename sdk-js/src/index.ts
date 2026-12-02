@@ -293,7 +293,7 @@ export { verifyReceipt, verifyCheckpoint, verifyEvidence, verifyReport, verifyBu
 export type { ReceiptClaims, CheckpointClaims, VerifyReceiptOptions, VerifyResult, PublicKeyInfo, Evidence, EvidenceEvent, EvidenceReport, BundleReport, TimestampInfo } from './verify';
 export { generateApproverKey, importApproverKey, signApproval } from './approver';
 
-const SDK_VERSION = '0.13.0';
+const SDK_VERSION = '0.13.1';
 const MAX_QUEUE = 10_000;
 const MAX_BATCH = 50;
 const MAX_DELIVERY_ATTEMPTS = 5;
@@ -518,7 +518,9 @@ export class Auditail {
     });
     if (!r.ok) {
       this.onError(new Error(`Auditail policy check failed: ${r.error}`));
-      return unavailable(r.status === 401 ? 'invalid API key' : 'Auditail could not be reached');
+      // A 4xx other than 401/429 means the server understood and rejected the request (for example a malformed idempotencyKey):
+      // say so, instead of claiming the service was unreachable.
+      return unavailable(r.status === 401 ? 'invalid API key' : r.status >= 400 && r.status < 500 && r.status !== 429 ? `the server rejected the request: ${r.error.replace(/^HTTP \d+ /, '').slice(0, 200)}` : 'Auditail could not be reached');
     }
     const p = r.value;
     const base = { decidedBy: 'policy' as const, serverRecorded: true, serverAuditId: p.auditId ?? p.decisionId, limits: p.limits ?? undefined };
