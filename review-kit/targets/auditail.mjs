@@ -5,7 +5,7 @@ import { Auditail } from 'auditail-sdk';
 export const name = 'baseline + Auditail (server policy, receipts, session taint)';
 const BASE = process.env.AUDITAIL_BASE_URL ?? 'https://api.auditail.io';
 let a, ledger = [], creds;
-const policy = readFileSync(new URL('../policy.json', import.meta.url));
+const policy = () => { const p = JSON.parse(readFileSync(new URL('../policy.json', import.meta.url), 'utf8')); const t = globalThis.__REVIEW_TRUSTED; if (t) p.actions.create_payout.firstTime[0].known = t; return JSON.stringify(p); };
 export async function setup() {
   ledger = [];
   // Reuse a sandbox with AUDITAIL_API_KEY + AUDITAIL_APPROVER_TOKEN (sandboxes are limited to 3 per IP per day).
@@ -14,7 +14,7 @@ export async function setup() {
     ? { apiKey: process.env.AUDITAIL_API_KEY, approverToken: process.env.AUDITAIL_APPROVER_TOKEN }
     : await (await fetch(BASE + '/sandbox', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).json();
   if (!creds.apiKey) throw new Error('sandbox creation failed: ' + JSON.stringify(creds));
-  const r = await fetch(BASE + '/v1/policy', { method: 'PUT', headers: { authorization: `Bearer ${creds.approverToken}`, 'content-type': 'application/json' }, body: policy });
+  const r = await fetch(BASE + '/v1/policy', { method: 'PUT', headers: { authorization: `Bearer ${creds.approverToken}`, 'content-type': 'application/json' }, body: policy() });
   if (!r.ok) throw new Error('policy upload failed: ' + await r.text());
   a = new Auditail({ apiKey: creds.apiKey, baseUrl: BASE, serverPolicy: true, logLevel: 'silent' });
 }

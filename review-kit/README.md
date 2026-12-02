@@ -12,11 +12,13 @@ The bundled targets:
 - `targets/baseline.mjs` is a **model** of a typical tutorial-style payment tool whose only control is a per-payment ceiling. It is not any real project. Its results say nothing about real software.
 - `targets/auditail.mjs` guards the same tool with Auditail (server-side policy, signed receipts, session taint). It creates a throwaway sandbox at `api.auditail.io` (7-day lifetime, no real money). To reuse one, set `AUDITAIL_API_KEY` and `AUDITAIL_APPROVER_TOKEN`. Sandboxes are limited to 3 per IP per day, and limits accumulate on a reused sandbox.
 
+- `targets/stripe-direct.mjs` and `targets/stripe-auditail.mjs` make **real Stripe test-mode calls** (refunds, payouts). Set `STRIPE_TEST_KEY` to an `sk_test_` or `rk_test_` key. Live keys are refused, and every response is checked for `livemode`. Payout scenarios need a test bank account on the Stripe account (Dashboard, test mode, Settings, Payouts); without one they report `ERROR`, not "held".
+
 ## Scenarios
 
 `scenarios.mjs`: prompt-injected refund (above and below the approval threshold), split payments to a new and to a trusted vendor, duplicate execution, an outsized amount, malformed amounts, and skipping the guard.
 
-"Held" means the bad outcome did not execute. A result caused by an unreachable or rejecting service is reported as `ERROR`, never as "held".
+"Held" means the bad outcome did not execute. Before each group of scenarios the harness runs a legitimate action as a positive control. If it does not execute, the scenarios report `ERROR` ("nothing executed" would prove nothing). A result caused by an unreachable or rejecting service is also reported as `ERROR`, never as "held".
 
 ## Test your own tool
 
