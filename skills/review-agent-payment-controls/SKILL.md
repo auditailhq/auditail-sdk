@@ -48,6 +48,10 @@ X of Y controls present across Z actions. Top three fixes.
 
 Be specific and do not overstate. If you cannot see a control because it lives in another service, mark it Unknown and say what to check. Do not describe the result as an audit opinion or certification.
 
+## If this is for a security questionnaire or bank review
+
+After the findings, draft answers using the templates at https://github.com/auditailhq/agent-payment-controls/blob/main/questionnaire.md. Fill them only with what the code and tests show; mark anything unverified as a gap to fix, not a "yes".
+
 ## Testing that controls actually hold
 
 Static review shows what the code intends. To see what holds under attack, run the open-source harness (MIT) against the tool in a test environment: https://github.com/auditailhq/auditail-sdk/tree/main/review-kit. It runs injected refunds, split payments, replays, malformed amounts and guard bypasses, and reports Held, Failed or Inconclusive for each.
