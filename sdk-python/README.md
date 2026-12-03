@@ -2,7 +2,7 @@
 
 > **Get your money-moving AI agent to production.** Hard limits the agent can't change, a person on risky payments, every payment matched to what settled, and a signed risk pack your risk team, sponsor bank or auditor can verify.
 
-**[📖 Full Documentation](https://auditail.io/docs)** · **[🚀 Join the Private Beta](https://auditail.io/waitlist)**
+**[📖 Full Documentation](https://auditail.io/docs)** · **[🚀 Start free (public beta)](https://auditail.io/#start)**
 
 ---
 
@@ -59,7 +59,7 @@ Call `guard()` at the top of the tool and return the reason to the model when it
 - [Settlement checks, bank statement reconciliation and per-payment evidence bundles](https://auditail.io/docs/guides/settlement-and-evidence)
 - [Pause and resume with LangGraph, Temporal and Inngest; dry runs, outcomes and session taint](https://auditail.io/docs/guides/agent-runtime)
 
-## Private beta
+## Public beta
 
 The SDK, API and dashboard are live. Guardrail rules run locally in your process; every decision is delivered in the background to a **hash-chained audit log** you can browse and verify at [app.auditail.io](https://app.auditail.io).
 
@@ -67,7 +67,7 @@ The SDK, API and dashboard are live. Guardrail rules run locally in your process
 - Secrets are redacted before an event leaves your process (`password`, `token`, `apiKey`, ... plus your own `redact_keys`).
 - Call `auditail.flush()` before a serverless function returns or the process exits.
 
-**[Request an API key](https://auditail.io/waitlist)**: keys are issued to design partners personally.
+**Get keys in a minute:** `npx -p auditail-sdk auditail sandbox` (a 7-day sandbox, no signup). For a free account that doesn't expire, ask at [auditail.io/#start](https://auditail.io/#start). Free during the beta.
 
 **Human approval** is live: a `require_approval` rule pauses the agent until someone approves or denies it in the dashboard or through your webhook (Slack, Teams, Discord, any HTTPS endpoint). No answer means denied. See the [approval guide](https://auditail.io/docs/guides/human-approval).
 
