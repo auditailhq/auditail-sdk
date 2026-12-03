@@ -20,6 +20,18 @@ This repository holds everything that runs on your side, under the MIT license:
 
 The Auditail service (policy engine, approvals, settlement, reports, dashboard) is proprietary and runs at api.auditail.io.
 
+
+## Skills for coding agents
+
+If Claude Code, Cursor, Codex or another coding agent writes your payment tools, install these so it adds limits, approvals, prompt-injection handling, duplicate protection and evidence by default:
+
+```bash
+npx skills add auditailhq/auditail-sdk
+```
+
+- `money-moving-agent-tools`: used when writing or changing a tool that refunds, pays out or transfers money.
+- `review-agent-payment-controls`: reviews an existing codebase and reports which of ten controls are missing.
+
 ## You don't have to trust us
 
 Everything Auditail signs can be checked with the open-source verifier here, offline, without access to our servers or code:
