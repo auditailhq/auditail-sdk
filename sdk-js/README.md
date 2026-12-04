@@ -75,7 +75,7 @@ The SDK, API and dashboard are live. Guardrail rules run locally in your process
 - Secrets are redacted before an event leaves your process (`password`, `token`, `apiKey`, ... plus your own `redactKeys`).
 - Call `await auditail.flush()` before a serverless function returns or the process exits.
 
-**Get keys in a minute:** `npx -p auditail-sdk auditail sandbox` (a 7-day sandbox, no signup). For a free account that doesn't expire, ask at [auditail.io/#start](https://auditail.io/#start). Free during the beta.
+**Get keys in a minute:** `npx -p auditail-sdk auditail sandbox` (a 7-day sandbox, no signup). For a free account that doesn't expire, sign up at [app.auditail.io](https://app.auditail.io): 10,000 actions a day, free during the beta.
 
 **Human approval** is live: a `require_approval` rule pauses the agent until someone approves or denies it in the dashboard or through your webhook (Slack, Teams, Discord, any HTTPS endpoint). No answer means denied. See the [approval guide](https://auditail.io/docs/guides/human-approval).
 
